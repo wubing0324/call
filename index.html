@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>联系客服</title>
+  <style>
+    * { margin: 0; padding: 0; }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+    .card {
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(20px);
+      padding: 45px 35px;
+      border-radius: 24px;
+      text-align: center;
+      width: 340px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+    }
+    .icon {
+      font-size: 52px;
+      margin-bottom: 8px;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #1a1a1a;
+      margin-bottom: 5px;
+    }
+    .sub {
+      font-size: 14px;
+      color: #999;
+      margin-bottom: 20px;
+    }
+    .number-wrapper {
+      background: #f8f8f8;
+      border-radius: 16px;
+      padding: 18px 0;
+      margin-bottom: 20px;
+      border: 2px dashed #e0e0e0;
+    }
+    .number {
+      font-size: 34px;
+      font-weight: 700;
+      color: #07c160;
+      letter-spacing: 4px;
+      user-select: all;
+      cursor: pointer;
+      padding: 5px 0;
+    }
+    .number-hint {
+      font-size: 13px;
+      color: #07c160;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+    .btn-group {
+      display: flex;
+      gap: 12px;
+    }
+    .btn-primary {
+      flex: 1;
+      padding: 16px;
+      background: #07c160;
+      color: white;
+      border: none;
+      border-radius: 50px;
+      font-size: 17px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-primary:active {
+      background: #06ad56;
+    }
+    .btn-secondary {
+      flex: 1;
+      padding: 16px;
+      background: #f0f0f0;
+      color: #555;
+      border: none;
+      border-radius: 50px;
+      font-size: 17px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-secondary:active {
+      background: #e0e0e0;
+    }
+    .footer {
+      font-size: 12px;
+      color: #ccc;
+      margin-top: 18px;
+    }
+    .toast {
+      font-size: 14px;
+      color: #ff9500;
+      margin-top: 12px;
+      min-height: 22px;
+    }
+    .error {
+      color: #ff3b30;
+      font-size: 14px;
+      margin-top: 10px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="icon">📞</div>
+  <div class="title" id="titleText">客服热线</div>
+  <div class="sub" id="subText">7×24小时 为您服务</div>
+
+  <div class="number-wrapper">
+    <div class="number" id="phoneNumber">--</div>
+    <div class="number-hint">👆 长按号码直接拨打</div>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn-primary" id="callBtn">📞 拨打</button>
+    <button class="btn-secondary" id="copyBtn">📋 复制</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div class="error" id="errorMsg">⚠️ 未获取到电话号码，请检查URL参数</div>
+  <div class="footer">微信用户请长按号码 · 或使用复制功能</div>
+</div>
+
+<script>
+  // ============================================================
+  // 1. 从 URL 读取参数
+  // ============================================================
+
+  function getUrlParams() {
+    var params = {};
+    var search = window.location.search;
+    if (search.indexOf('?') === 0) {
+      search = search.substring(1);
+    }
+    var pairs = search.split('&');
+    for (var i = 0; i < pairs.length; i++) {
+      var pair = pairs[i];
+      if (pair === '') continue;
+      var parts = pair.split('=');
+      var key = decodeURIComponent(parts[0]);
+      var value = parts.length > 1 ? decodeURIComponent(parts[1]) : '';
+      params[key] = value;
+    }
+    return params;
+  }
+
+  // 支持的参数名（按优先级）
+  var SUPPORTED_KEYS = ['phone', 'tel', 'mobile', 'number', 'p'];
+
+  function getPhoneFromUrl() {
+    var params = getUrlParams();
+    for (var i = 0; i < SUPPORTED_KEYS.length; i++) {
+      var val = params[SUPPORTED_KEYS[i]];
+      if (val && val.length > 0) {
+        // 简单清洗：只保留数字和 + 号
+        return val.replace(/[^0-9+]/g, '');
+      }
+    }
+    return null;
+  }
+
+  // ============================================================
+  // 2. 获取并验证号码
+  // ============================================================
+
+  var PHONE = getPhoneFromUrl();
+
+  // 如果没有从URL获取到号码，使用默认号码（可选）
+  var DEFAULT_PHONE = '13812345678';
+  if (!PHONE) {
+    PHONE = DEFAULT_PHONE;
+    // 如果想在没有参数时显示错误而不是用默认值，开启下面这行注释，并注释掉上一行
+    // PHONE = null;
+  }
+
+  var isWechat = /MicroMessenger/i.test(navigator.userAgent);
+
+  // ============================================================
+  // 3. DOM 引用 & 工具函数
+  // ============================================================
+
+  var $ = function(id) { return document.getElementById(id); };
+
+  var phoneDisplay = $('phoneNumber');
+  var titleText = $('titleText');
+  var subText = $('subText');
+  var errorMsg = $('errorMsg');
+  var toast = $('toast');
+
+  function showToast(msg, color) {
+    toast.textContent = msg;
+    toast.style.color = color || '#ff9500';
+    setTimeout(function() { toast.textContent = ''; }, 4000);
+  }
+
+  // ============================================================
+  // 4. 页面渲染
+  // ============================================================
+
+  if (PHONE) {
+    // 显示号码
+    phoneDisplay.textContent = PHONE;
+
+    // 可选：从URL读取自定义标题（额外功能）
+    var params = getUrlParams();
+    if (params.title) {
+      titleText.textContent = decodeURIComponent(params.title);
+    }
+    if (params.sub) {
+      subText.textContent = decodeURIComponent(params.sub);
+    }
+
+    errorMsg.style.display = 'none';
+  } else {
+    // 无号码：显示错误，禁用按钮
+    phoneDisplay.textContent = '号码缺失';
+    phoneDisplay.style.color = '#ff3b30';
+    $('callBtn').disabled = true;
+    $('callBtn').style.opacity = '0.5';
+    $('copyBtn').disabled = true;
+    $('copyBtn').style.opacity = '0.5';
+    errorMsg.style.display = 'block';
+  }
+
+  // ============================================================
+  // 5. 核心功能
+  // ============================================================
+
+  // 复制功能
+  function copyPhone() {
+    if (!PHONE) {
+      showToast('⚠️ 暂无电话号码可复制', '#ff3b30');
+      return;
+    }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(PHONE).then(function() {
+        showToast('✅ 号码已复制，请打开拨号盘粘贴', '#07c160');
+      }).catch(function() {
+        fallbackCopy();
+      });
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function fallbackCopy() {
+    var input = document.createElement('input');
+    input.value = PHONE;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    showToast('✅ 号码已复制，请打开拨号盘粘贴', '#07c160');
+  }
+
+  // 拨打按钮
+  $('callBtn').addEventListener('click', function() {
+    if (!PHONE) {
+      showToast('⚠️ 暂无电话号码可拨打', '#ff3b30');
+      return;
+    }
+    if (isWechat) {
+      window.location.href = 'tel:' + PHONE;
+      setTimeout(function() {
+        showToast('💡 如未跳转，请长按上方号码', '#ff9500');
+      }, 600);
+    } else {
+      window.location.href = 'tel:' + PHONE;
+    }
+  });
+
+  // 复制按钮
+  $('copyBtn').addEventListener('click', copyPhone);
+
+  // 点击号码也可复制
+  phoneDisplay.addEventListener('click', copyPhone);
+
+  // 页面加载提示
+  if (isWechat && PHONE) {
+    showToast('💡 长按绿色号码即可拨打', '#07c160');
+  }
+</script>
+
+</body>
+</html>
